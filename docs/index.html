@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><title>Animations de Dokja</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap">
+<style>
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#000;color:#f4f4f4;color-scheme:dark;font:16px/1.5 Geist,system-ui,sans-serif;overflow-x:clip}
+main{max-width:1120px;margin:auto;padding:clamp(20px,4vw,48px) max(16px,4vw)}
+h1{margin:0 0 20px;font-size:clamp(32px,5vw,46px);line-height:1.05;letter-spacing:-.035em;font-weight:600}
+p{margin:0}button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;min-height:44px}
+button:focus-visible{outline:2px solid #fff;outline-offset:3px}
+.haut{display:grid;grid-template-columns:minmax(0,290px) minmax(0,1fr);gap:clamp(20px,4vw,56px);align-items:center}
+#tel{position:relative;aspect-ratio:9/18.500;border-radius:38px;overflow:hidden;background:#000;box-shadow:0 0 0 1px #4a4a4a,0 0 0 9px #161616,0 0 0 10px #3a3a3a;margin:10px}
+#tel>*{position:absolute;inset:0}#voile{background:#000;transition:opacity .28s}#voile.part{opacity:0}
+#grand{position:absolute;left:50%;top:50%;width:128%;aspect-ratio:1;translate:-50% -50%}
+.onglets{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:18px}
+.onglets button,.duree button,.actions button{padding:0 16px;border-radius:30px;background:#1e1e1e;font-weight:500}
+[aria-pressed=true].t,.onglets [aria-selected=true]{background:#f4f4f4!important;color:#111}
+h2{margin:0 0 6px;font-size:26px;letter-spacing:-.025em;line-height:1.15;font-weight:600}#dit{color:#b4b4b4;max-width:46ch;min-height:3em}
+.duree{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:18px}.duree span{width:100%;color:#b4b4b4;font-size:14px}
+#tuiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:32px 0}#tuiles canvas{max-height:240px}
+#tuiles button{position:relative;padding:0 0 12px;border-radius:18px;background:#0c0c0c;box-shadow:inset 0 0 0 1px #2b2b2b;text-align:center;font-weight:500;overflow:hidden}
+#tuiles button:hover{background:#151515}#tuiles [aria-pressed=true]{box-shadow:inset 0 0 0 2px #f4f4f4}
+#tuiles canvas{display:block;width:100%;aspect-ratio:1.350}#tuiles small{display:block;font-size:13px;font-weight:400;color:#b4b4b4;min-height:20px}
+.choix{border-top:1px solid #2b2b2b;padding-top:24px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) auto;gap:16px;align-items:end}
+.choix p{color:#b4b4b4;font-size:14px}.choix b{display:block;color:#f4f4f4;font-size:20px;font-weight:600;line-height:1.2}
+.actions button{background:#f4f4f4;color:#111;white-space:nowrap}
+.accueil{padding:44px 16px;background:#151515;display:grid;align-content:start;gap:12px}.accueil b{font-size:20px}.accueil div{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.accueil i{aspect-ratio:.7;border-radius:9px}
+.planche{background:#0a0a0a;display:grid;grid-template:1.200fr 1fr 1.300fr/1.300fr 1fr;gap:6px;padding:44px 8px}.planche i{background:#e9e9e9;border-radius:2px}.planche i:nth-child(1){grid-column:1/3;background:linear-gradient(160deg,#fafafa 45%,#777 46%,#222)}.planche i:nth-child(2){background:radial-gradient(circle at 60% 45%,#333 28%,#eee 29%)}.planche i:nth-child(4){grid-column:1/3;background:repeating-linear-gradient(100deg,#eee 0 9px,#888 10px 11px)}
+#mot{display:grid;place-items:end center;padding:26px;font-size:14px;color:#eee}#mot:empty{display:none}#mot span{padding:8px 14px;border-radius:20px;background:#333}
+@media(max-width:620px){.haut{grid-template-columns:minmax(0,1fr)}#tel{width:min(230px,66vw);margin:10px auto}#tuiles{grid-template-columns:repeat(2,minmax(0,1fr))}.choix{grid-template-columns:minmax(0,1fr)}#dit{min-height:0}}
+</style></head><body><main>
+<h1>Les animations de Dokja</h1>
+<div class="haut">
+ <div id="tel"><div id="fond"></div><div id="mot"></div><div id="voile"><canvas id="grand"></canvas></div></div>
+ <div><div class="onglets" role="tablist" id="onglets"></div><h2 id="nom"></h2><p id="dit"></p>
+ <div class="duree" id="duree"></div></div>
+</div>
+<div id="tuiles"></div>
+<div class="choix" id="choix"></div>
+</main>
+<script>
+{
+const DUREE = 2.4, TAU = Math.PI * 2, D = Math.PI / 180;
+const lim = x => x < 0 ? 0 : x > 1 ? 1 : x;
+const p = (t, a, b) => lim((t - a) / (b - a));
+const doux = x => x * x * (3 - 2 * x);
+const sort = x => 1 - Math.pow(1 - x, 4);
+const entre = x => x * x * x;
+const mix = (a, b, x) => a + (b - a) * x;
+const blanc = a => `rgba(255,255,255,${lim(a)})`;
+const LOSANGE = 136, R1 = 163, R2 = 197;
+
+// Gros points : angle sur le cercle, puis place finale.
+const POINTS = [[-90, -30, -121], [-37, 137, -91], [0, 146, -1], [39, 110, -1], [90, 3, 112], [140, -132, 70], [180, -155, 1], [218, -132, -26]];
+// Petits points, tirage fixe.
+const POUSSIERE = []; { let g = 7; const h = () => (g = (g * 16807) % 2147483647) / 2147483647;
+  for (const c of [-62, -18, 18, 62, 116, 160, 199, 240]) for (let i = 0; i < 8; i++) POUSSIERE.push([c + (i - 3.5) * 3.6 + (h() - .5) * 2, .35 + h() * .55, .45 + h() * .5]); }
+
+function halo(c, x, y, r, a, sx = 1, sy = 1) {
+  if (a <= .002 || r <= 0) return;
+  c.save(); c.translate(x, y); c.scale(sx, sy);
+  const g = c.createRadialGradient(0, 0, 0, 0, 0, r);
+  for (let i = 0; i <= 10; i++) { const u = i / 10; g.addColorStop(u, blanc(a * Math.pow(1 - u, 3))); }
+  c.fillStyle = g; c.fillRect(-r, -r, 2 * r, 2 * r); c.restore();
+}
+// Rayon : fuseau net, plus un halo allongé.
+function rayon(c, long, ep, a, vertical) {
+  if (a <= .002 || long < 1) return;
+  c.save(); if (vertical) c.rotate(Math.PI / 2);
+  halo(c, 0, 0, long, a * .5, 1, ep * 5 / long);
+  halo(c, 0, 0, long * .5, a * .35, 1, ep * 26 / long);
+  const g = c.createLinearGradient(-long, 0, long, 0);
+  for (let i = 0; i <= 16; i++) { const u = i / 16; g.addColorStop(u, blanc(a * Math.pow(1 - Math.abs(2 * u - 1), 1.5))); }
+  c.fillStyle = g; c.beginPath(); c.moveTo(-long, 0); c.quadraticCurveTo(0, -ep, long, 0); c.quadraticCurveTo(0, ep, -long, 0); c.fill();
+  c.restore();
+}
+// Arc effilé, le plus vif à `vif` (0 queue, 1 tête).
+function arc(c, r, queue, tete, ep, a, vif = .72) {
+  const n = Math.max(2, Math.ceil((tete - queue) / D / 1.2)); if (a <= .002 || tete <= queue) return;
+  const prof = u => Math.pow(u < vif ? u / vif : (1 - u) / (1 - vif), 1.3);
+  const ruban = (mul, al) => { for (let i = 0; i < n; i++) { const k = prof((i + .5) / n); if (k < .01) continue;
+    c.strokeStyle = blanc(a * al * Math.min(1, k * 1.5)); c.lineWidth = ep * mul * (.3 + .7 * k);
+    c.beginPath(); c.arc(0, 0, r, queue + (tete - queue) * i / n, queue + (tete - queue) * (i + 1) / n); c.stroke(); } };
+  if (ep > 1) { ruban(7, .035); ruban(4, .06); ruban(2.2, .14); }
+  ruban(1, 1);
+}
+function losange(c, r, ep, a, trace, lueur) {
+  if (a <= .002 || trace <= 0) return;
+  const S = [[-r, 0], [0, -r], [r, 0], [0, r]];
+  const traits = () => { c.beginPath();
+    // Le trait part de la gauche et de la droite, et se rejoint en haut et en bas.
+    for (const [i, j] of [[0, 1], [0, 3], [2, 1], [2, 3]]) { c.moveTo(...S[i]); c.lineTo(mix(S[i][0], S[j][0], trace), mix(S[i][1], S[j][1], trace)); } c.stroke(); };
+  if (lueur) for (const [m, al] of [[9, .025], [5, .05], [2.6, .12]]) { c.lineWidth = ep * m; c.strokeStyle = blanc(a * al); traits(); }
+  c.lineWidth = ep; c.strokeStyle = blanc(a); traits();
+  if (lueur && trace < 1) for (const [i, j] of [[0, 1], [0, 3], [2, 1], [2, 3]])
+    halo(c, mix(S[i][0], S[j][0], trace), mix(S[i][1], S[j][1], trace), 20, a * .9);
+}
+function logo(c, cote, a, ouverture) {
+  if (a <= .002) return;
+  c.save(); c.globalCompositeOperation = 'source-over'; c.globalAlpha = a; c.scale(cote / 64, cote / 64); c.translate(-32, -32);
+  if (ouverture < 1) { c.beginPath(); c.rect(32 - 33 * ouverture, -1, 66 * ouverture, 66); c.clip(); }
+  c.fillStyle = '#fff'; c.beginPath(); c.roundRect(0, 0, 64, 64, 15); c.fill();
+  c.fillStyle = '#0A0A0B'; c.fill(new Path2D('M14 14h11v36H14zM30 14h20v36L40 40.5 30 50z')); c.restore();
+}
+
+// Angle de l'arc de tête, en degrés, et l'instant où il atteint une valeur.
+const angleA = t => { const u = p(t, .55, 1.55); return mix(-150, 235, mix(u, doux(u), .5)); };
+const instant = vise => { let a = .55, b = 1.55; for (let i = 0; i < 24; i++) { const m = (a + b) / 2; angleA(m) < vise ? a = m : b = m; } return a; };
+// Le demi-tour final des deux arcs couvre tout le cercle.
+const allume = deg => instant(20 + (((deg - 20) % 180) + 180) % 180);
+
+/** `reprise` : vrai à partir du deuxième passage. Le logo ne disparaît pas, et les derniers points s'effacent. */
+function dessiner(c, taille, t, reprise) {
+  c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; c.clearRect(0, 0, taille, taille);
+  c.setTransform(taille / 512, 0, 0, taille / 512, taille / 2, taille / 2);
+  c.globalCompositeOperation = 'lighter'; c.lineCap = 'butt'; c.lineJoin = 'miter';
+
+  // 1. Le trait horizontal s'allume, puis le vertical.
+  const h = sort(p(t, 0, .26)), v = sort(p(t, .2, .46));
+  const eteint = 1 - doux(p(t, .42, .85)), reste = 1 - doux(p(t, 1.3, 1.75));
+  const fh = h * mix(.14 * reste, 1, eteint * (1 - .45 * v)), fv = v * mix(.16 * reste, 1, eteint);
+  rayon(c, 250 * h, 2.6, fh); rayon(c, 245 * v, 2.6, fv * .85, true);
+  halo(c, 0, 0, 74, h * .9 * (1 - doux(p(t, .24, .5))), 1, .24);
+  halo(c, 0, 0, 170, .22 * v * eteint);
+
+  // 2. Arcs : ils tournent, s'élargissent, et sèment les points.
+  const angle = angleA(t);
+  const ar = doux(p(t, .55, .82)) * (1 - doux(p(t, 1.36, 1.62)));
+  const r = mix(mix(150, R1, sort(p(t, .55, .9))), R2, doux(p(t, 1.12, 1.45)));
+  const long = mix(24, 118, doux(p(t, .55, 1.05))) * mix(1, .45, doux(p(t, 1.2, 1.6)));
+  for (const k of [0, 180]) {
+    const tete = (angle + k) * D, vif = tete - long * .28 * D;
+    arc(c, r, tete - long * D, tete, 3.2, ar);
+    halo(c, Math.cos(vif) * r, Math.sin(vif) * r, 34, ar * .75); halo(c, Math.cos(vif) * r, Math.sin(vif) * r, 9, ar);
+  }
+  const fin = ar * .5;
+  for (const [rr, a0, l, vit, al] of [[199, 185, 52, -.45, 1.2], [205, 5, 26, -.45, 1.5], [203, 80, 20, .3, 1.4], [140, 200, 60, .7, .45], [144, 20, 70, .7, .4], [178, 120, 80, -.8, .4], [178, 300, 70, -.8, .35]])
+    { const a = (a0 + (angle - 40) * vit) * D; arc(c, rr, a, a + l * D, .95, fin * al, .5); }
+
+  // 3. Losange et ses échos.
+  const tr = doux(p(t, .4, .72)), part = doux(p(t, 1.72, 2.05)), la = 1 - part, lr = LOSANGE * (1 - .04 * Math.sin(Math.PI * p(t, .72, 1.4))) + 26 * part;
+  losange(c, lr, 1.25, la, tr, true);
+  const ec = doux(p(t, .62, .95)) * (1 - doux(p(t, 1.4, 1.8)));
+  losange(c, lr * mix(1, 1.09, ec), .6, ec * .22, 1); losange(c, lr * mix(1, 1.17, ec), .6, ec * .12, 1);
+  const ecl = tr * la, bat = .75 + .25 * Math.sin(t * 9);
+  halo(c, -lr, 0, 30, ecl * .8 * bat * p(t, .4, .5)); halo(c, lr, 0, 16, ecl * .3);
+  const rej = p(t, .66, .74) * la * mix(1, .4, p(t, .8, 1.4)); halo(c, 0, -lr, 24, rej * .7); halo(c, 0, lr, 28, rej * .8);
+
+  // 4. Constellation : chaque point s'allume au passage d'un arc.
+  const cercle = doux(p(t, 1.2, 1.5)) * (1 - doux(p(t, 1.7, 1.95)));
+  c.strokeStyle = blanc(.17 * cercle); c.lineWidth = .7; c.beginPath(); c.arc(0, 0, R2, 0, TAU); c.stroke();
+  for (const [deg, ray, al] of POUSSIERE) { const n = allume(deg), a = p(t, n, n + .1) * (1 - doux(p(t, 1.68, 1.92 + ray * .1))); if (!a) continue;
+    c.fillStyle = blanc(al * a); c.beginPath(); c.arc(Math.cos(deg * D) * R2, Math.sin(deg * D) * R2, ray, 0, TAU); c.fill(); }
+  const vol = doux(p(t, 1.7, 2.2));
+  for (const [deg, fx, fy] of POINTS) { const n = allume(deg), a = p(t, n, n + .06); if (!a) continue;
+    const ecla = 1 - sort(p(t, n, n + .3)), x = mix(Math.cos(deg * D) * R2, fx, vol), y = mix(Math.sin(deg * D) * R2, fy, vol);
+    halo(c, x, y, 11 + 16 * ecla, a * mix(.5 + .5 * ecla, .22, vol));
+    c.fillStyle = blanc(a * mix(1, .85, vol)); c.beginPath(); c.arc(x, y, mix(2.7, 1.5, vol), 0, TAU); c.fill(); }
+
+  const restant = reprise ? 1 - doux(p(t, 0, .4)) : 0;
+  if (restant) for (const [, x, y] of POINTS) { halo(c, x, y, 11, .22 * restant); c.fillStyle = blanc(.85 * restant); c.beginPath(); c.arc(x, y, 1.5, 0, TAU); c.fill(); }
+
+  // 5. Logo : il s'ouvre depuis le rayon vertical.
+  const lo = reprise ? 1 : p(t, .26, .6), impulsion = Math.sin(Math.PI * p(t, 1.72, 2.12));
+  halo(c, 0, 0, 175, .13 * Math.max(restant, doux(p(t, 1.6, 2.1))) + .12 * impulsion);
+  const cote = 106 * mix(.95, 1, sort(lo)) * (1 + .035 * impulsion);
+  logo(c, cote, reprise ? 1 : mix(.12, 1, entre(lo)) * p(t, .26, .32), reprise ? 1 : doux(p(t, .26, .5)));
+  c.globalCompositeOperation = 'lighter';
+  const devant = reprise ? 0 : fv * (1 - doux(p(t, .46, .66))); rayon(c, 245 * v, 1.6, .55 * devant, true);
+}
+const prep=(c,T,z)=>{c.setTransform(1,0,0,1,0,0);c.globalAlpha=1;c.globalCompositeOperation='source-over';c.clearRect(0,0,c.canvas.width,c.canvas.height);const k=T/512*z;c.setTransform(k,0,0,k,c.canvas.width/2,c.canvas.height/2);c.globalCompositeOperation='lighter';c.lineCap='round';c.lineJoin='round'};
+const C=106,M=C/2;
+// Le logo vu de biais, tranche par tranche, pour le faire tourner comme une page.
+const image=document.createElement('canvas');image.width=image.height=256;{const x=image.getContext('2d');x.setTransform(1,0,0,1,128,128);logo(x,256,1,1)}
+const tourne=(c,deg)=>{if(Math.abs(deg)<.5){logo(c,C,c.globalAlpha,1);return}const a=deg*D,n=64,P=360;c.save();c.globalCompositeOperation='source-over';let l=[];for(let i=0;i<=n;i++){const x=(i/n-.5)*C,k=P/(P+x*Math.sin(a));l.push([x*Math.cos(a)*k,k])}
+ for(let i=0;i<n;i++){const [x,k]=l[i],w=l[i+1][0]-x;if(w>0)c.drawImage(image,i*4,0,4,256,x,-M*k,w+1,C*k)}c.restore()};
+const cadre=()=>{const p=new Path2D;p.roundRect(-M,-M,C,C,C*15/64);return p},u=v=>(v/64-.5)*C;
+const signes=()=>{const p=new Path2D;[[14,14,25,14,25,50,14,50],[30,14,50,14,50,50,40,40.500,30,50]].forEach(q=>{for(let i=0;i<q.length;i+=2)p[i?'lineTo':'moveTo'](u(q[i]),u(q[i+1]));p.closePath()});return p};
+const trait=(c,a,h)=>{if(a<=0)return;c.save();c.scale(1,h);rayon(c,86,3,a,true);c.restore()};
+const barre=(c,x)=>{c.lineWidth=5;c.strokeStyle='rgba(255,255,255,.2)';c.beginPath();c.moveTo(-100,112);c.lineTo(100,112);c.stroke();if(x>0){c.strokeStyle='#fff';c.beginPath();c.moveTo(-100,112);c.lineTo(-100+200*x,112);c.stroke()}};
+const point=(c,x,y,r,a,h)=>{halo(c,x,y,r*6,h*a);c.fillStyle=blanc(a);c.beginPath();c.arc(x,y,r,0,TAU);c.fill()};
+// Le contour part du haut, se trace, puis les signes, puis le plein.
+const contour=(c,a,b,f,o)=>{const K=C*15/64,L=4*(C-2*K)+TAU*K;c.save();c.globalAlpha=o;c.strokeStyle='#fff';c.lineCap='butt';c.lineWidth=2.500+3*b;if(a<1)c.setLineDash([L*a+.01,L]);const q=new Path2D;q.moveTo(0,-M);q.arcTo(M,-M,M,M,K);q.arcTo(M,M,-M,M,K);q.arcTo(-M,M,-M,-M,K);q.arcTo(-M,-M,M,-M,K);q.closePath();c.stroke(q);c.setLineDash([170*b+.01,400]);c.lineWidth=2.500;if(b)c.stroke(signes());c.restore();logo(c,C,f*o,1)};
+const bord=x=>{const K=C*15/64,d=C/2-K,g=C-2*K,w=TAU*K/4,l=4*g+4*w;let s=x*l;if(s<d)return[s,-M];s-=d;const co=[[M-K,-M+K,-90],[M-K,M-K,0],[-M+K,M-K,90],[-M+K,-M+K,180]],di=[[M,-M+K,0,1],[M-K,M,-1,0],[-M,M-K,0,-1],[-M+K,-M,1,0]];
+ for(let i=0;i<4;i++){if(s<w){const a=(co[i][2]+90*s/w)*D;return[co[i][0]+K*Math.cos(a),co[i][1]+K*Math.sin(a)]}s-=w;if(s<g){const q=di[i];return[q[0]+q[2]*s,q[1]+q[3]*s]}s-=g}return[0,-M]};
+const QUATRE=['encre','metalente','points','marquepage'];
+// Début commun aux deux versions « trait à la fin » : éclipse, contour, losange, puis le logo s'allume.
+const debutSansTrait=(c,v,sortie,avec)=>{const n=doux(p(v,.05,.7)),a=doux(p(v,.05,.68)),f=doux(p(v,.7,1)),lo=doux(p(v,.32,.8)),lp=doux(p(v,.9,1.200));
+ halo(c,0,0,mix(60,185,n),.62*n*mix(1,.32,p(v,.95,1.300))*sortie);halo(c,0,0,100,.55*n*(1-f));if(avec&&lo&&lp<1)losange(c,112+22*lp,1,.6*(1-lp),lo,lo<1);
+ if(sortie>=1){c.save();c.globalCompositeOperation='source-over';c.globalAlpha=doux(p(v,0,.25));c.fillStyle='#050505';c.fill(cadre());c.restore();contour(c,a,0,f,1);c.globalCompositeOperation='lighter';if(a>0&&a<1){const q=bord(a);halo(c,q[0],q[1],34,.9);halo(c,q[0],q[1],9,1)}}};
+const F={
+ fusionfin(c,t){const v=t%3.200;debutSansTrait(c,v,1);const k=sort(p(v,1.020,1.300)),o=1-doux(p(v,1.420,1.850)),q=sort(p(v,1.140,1.900));if(k)rayon(c,165*k,3,k*o,true);if(k){c.save();c.globalCompositeOperation='source-over';c.beginPath();c.roundRect(-M,-M,C,C,C*15/64);c.clip();const e=mix(3,26,k);const g=c.createLinearGradient(-e,0,e,0);g.addColorStop(0,'rgba(255,255,255,0)');g.addColorStop(.5,blanc(.9*k*o));g.addColorStop(1,'rgba(255,255,255,0)');c.fillStyle=g;c.fillRect(-e,-M,2*e,C);c.restore()}
+  if(q>0&&q<1){c.lineWidth=1.200;c.strokeStyle=blanc(.5*(1-q));c.beginPath();c.arc(0,0,mix(74,165,q),0,TAU);c.stroke()}},
+ fusionlosange(c,t){F.fusionporte(c,t,0,0,0,true)},
+ verre(c,t){const v=t%2.600,x=doux(p(v,.1,1.700)),a=70*Math.sin(v*5)*(1-doux(p(v,1.200,1.900)));c.save();c.globalAlpha=.2;tourne(c,a);c.restore();c.save();c.beginPath();c.rect(-120,M-C*x,240,C*x+4);c.clip();tourne(c,a);c.restore()},
+ fusionporte(c,t,_x,_T,_i,avec){const v=t%3.200,z=entre(p(v,1.120,1.420)),k=sort(p(v,1.200,1.480)),e=doux(p(v,1.500,1.950));debutSansTrait(c,v,1-z,avec);if(z>0&&z<1){tourne(c,90*z)}c.globalCompositeOperation='lighter';
+  if(k&&!e)for(const q of[0,1])rayon(c,mix(60,250,k*k),3,k,true);
+  if(e&&e<1)for(const s of[-1,1]){c.save();c.translate(s*(206*e+1),0);rayon(c,250,3,1-e*.6,true);c.restore()}},
+ trait(c,t,x){x??=0;const X=mix(-M,M,x);logo(c,C,.17,1);c.save();c.beginPath();c.rect(-M-2,-M-2,X+M+2,C+4);c.clip();c.globalCompositeOperation='source-over';logo(c,C,1,1);c.restore();c.globalCompositeOperation='lighter';if(x<1){c.save();c.translate(X,0);rayon(c,104+3*Math.sin(t*3),3.200,1,true);c.restore()}},
+ signet(c,t,x){x??=0;const y=mix(24,50,x);c.save();c.globalCompositeOperation='source-over';c.fillStyle='#fff';c.fill(cadre());c.fillStyle='#e2e2e2';c.fill(signes());c.fillStyle='#0a0a0b';c.fillRect(u(14),u(14),u(25)-u(14),u(50)-u(14));c.beginPath();[[30,14],[50,14],[50,y],[40,y-9.500],[30,y]].forEach(([a,b],i)=>c[i?'lineTo':'moveTo'](u(a),u(b)));c.closePath();c.fill();c.restore()},
+ aube(c,t,x){x??=0;const b=.5+.5*Math.sin(t*2.200);halo(c,0,0,mix(80,190,x),mix(.12,.6,x)*mix(.85,1,b));c.save();c.globalCompositeOperation='source-over';c.fillStyle='#050505';c.fill(cadre());c.restore();logo(c,C,mix(.14,1,x),1)},
+ lumineux(c,t,x,T){dessiner(c,T,t%DUREE,t>=DUREE)},
+ tracage(c,t){const v=(t%1.900)/1.900;const a=v<.05?90:v<.26?90*Math.pow(1-(v-.05)/.21,3):v<.72?0:v<.88?-90*Math.pow((v-.72)/.16,3):-90;
+  if(Math.abs(a)<89)tourne(c,a);trait(c,v<.05?1:v<.15?1-(v-.05)/.1:v<.8?0:v<.88?(v-.8)/.08:1,v<.05?.3+.7*v/.05:v>.88?1-.7*(v-.88)/.12:1)},
+ ouverture(c,t){const v=t%2.200,k=sort(p(v,0,.55))*(1-entre(p(v,1.700,2.200))),e=(1-k)*46;for(const s of[-1,1]){c.save();c.translate(s*e,0);halo(c,s*40,0,80,.5*(1-k)*Math.min(1,k*4+.3),.6,1);c.beginPath();c.rect(s<0?-M-1:-1,-M-1,M+2,C+2);c.clip();logo(c,C,Math.min(1,.15+k*1.300),1);c.restore()}},
+ fusion(c,t){const v=t%3.100,K=C*15/64,L=4*(C-2*K)+TAU*K,ra=sort(p(v,0,.34)),rf=1-doux(p(v,.86,1.250)),n=doux(p(v,.22,.85)),a=doux(p(v,.3,.84)),o=doux(p(v,.84,1.180)),w=sort(p(v,1,1.850)),lo=doux(p(v,.42,.92)),lp=doux(p(v,.920,1.220));
+  // L'éclipse : la lumière monte derrière le logo encore noir.
+  halo(c,0,0,mix(60,185,n),.62*n*mix(1,.32,p(v,1.150,1.750)));halo(c,0,0,100,.55*n*(1-o));
+  // Le logo lumineux : un losange fin, qui s'écarte quand le logo s'allume.
+  if(lo&&lp<1)losange(c,112+22*lp,1,.6*(1-lp),lo,lo<1);
+  // Le rayon passe derrière et dépasse en haut et en bas.
+  rayon(c,150*ra,2.600,ra*rf,true);
+  // L'onde.
+  for(const [d,al] of [[.04,.55]]){const q=sort(p(v,1+d,1.850+d));if(q>0&&q<1){c.lineWidth=1.200;c.strokeStyle=blanc(al*(1-q));c.beginPath();c.arc(0,0,mix(74,165,q),0,TAU);c.stroke()}}
+  c.save();c.globalCompositeOperation='source-over';c.globalAlpha=doux(p(v,.2,.42));c.fillStyle='#050505';c.fill(cadre());c.restore();
+  // L'éveil : le contour part du rayon, en haut et en bas.
+  if(a>0){c.save();c.lineCap='butt';c.lineWidth=2.400;c.strokeStyle='#fff';if(a<1){c.setLineDash([L/2*a,L/2*(1-a)+.001]);c.lineDashOffset=L/4*a}const q=new Path2D;q.moveTo(0,-M);q.arcTo(M,-M,M,M,K);q.arcTo(M,M,-M,M,K);q.arcTo(-M,M,-M,-M,K);q.arcTo(-M,-M,M,-M,K);q.closePath();c.stroke(q);c.restore();
+   if(a<1)for(const f of [a/4,1-a/4,.5-a/4,.5+a/4]){const q=bord(f);halo(c,q[0],q[1],20,.7);halo(c,q[0],q[1],6,1)}}
+  // Le traçage et le scan : le logo s'ouvre depuis le rayon.
+  if(o)logo(c,C,1,o);c.globalCompositeOperation='lighter';
+  const f=ra*(1-doux(p(v,.84,1.060)));if(f>.01){c.save();c.beginPath();c.rect(-20,-M,40,C);c.clip();rayon(c,150*ra,2.200,f,true);c.restore()}
+  if(o>0&&o<1)for(const k of[-1,1]){c.save();c.translate(k*M*o,0);rayon(c,74,2,.8*(1-o),true);c.restore()}},
+ fusionbarre(c,t){F.fusion(c,t);const v=t%3.100,a=doux(p(v,.1,.4)),x=doux(p(v,.1,1.750));c.globalCompositeOperation='source-over';c.lineCap='round';c.lineWidth=3;c.strokeStyle=blanc(.18*a);c.beginPath();c.moveTo(-70,132);c.lineTo(70,132);c.stroke();c.strokeStyle=blanc(a);c.beginPath();c.moveTo(-70,132);c.lineTo(-70+140*x,132);c.stroke()},
+ fusionmaj(c,t,x){x??=0;const a=p(x,0,.3),e=p(x,.26,.78),d=p(x,.76,.97),fin=p(x,.97,1),R=92,n=12,k=.88;
+  for(let i=0;i<n;i++){const h=-Math.PI/2+TAU*i/n,q=p(x*n,i,i+.6),b=i===Math.floor(x*n)&&x<1?.5+.5*Math.sin(t*6):0;point(c,Math.cos(h)*R,Math.sin(h)*R,mix(1.500,3,q),Math.max(.22,q,b*.6),.55*q)}
+  if(fin){c.lineWidth=1.200;c.strokeStyle=blanc(.7*fin);c.beginPath();c.arc(0,0,R,0,TAU);c.stroke();halo(c,0,0,150,.25*fin)}
+  c.save();c.scale(k,k);c.save();c.globalAlpha=.16;c.lineWidth=1.500;c.strokeStyle='#fff';c.stroke(cadre());c.restore();contour(c,a,0,0,1);if(a>0&&a<1){const q=bord(a);halo(c,q[0],q[1],24,.9)}
+  if(e>0){const y=M-C*e,H=e<.99?2.600:0;c.save();c.globalCompositeOperation='source-over';c.beginPath();c.moveTo(-M-2,M+2);c.lineTo(-M-2,y);for(let i=0;i<=30;i++){const X=-M-2+(C+4)*i/30;c.lineTo(X,y+Math.sin(i/30*TAU*1.500+t*5)*H)}c.lineTo(M+2,M+2);c.closePath();c.clip();c.fillStyle='#fff';c.fill(cadre());c.fillStyle='#d4d4d4';c.fill(signes());
+   if(d>0){c.beginPath();c.rect(-M,-M,C,u(14)+(u(51)-u(14))*d+M);c.clip();c.fillStyle='#0a0a0b';c.fill(signes())}c.restore()}c.restore()},
+ eveil(c,t){const v=t%2.600,a=doux(p(v,.05,.62)),f=doux(p(v,.62,.86)),e=1-p(v,.74,1.300);contour(c,a,doux(p(v,.3,.68)),f,1);
+  if(a>0&&a<1){const q=bord(a);halo(c,q[0],q[1],40,.9);halo(c,q[0],q[1],10,1)}
+  if(f){c.globalCompositeOperation='destination-over';halo(c,0,0,190,.5*f*mix(.3,1,e*e));c.globalCompositeOperation='lighter';const o=sort(p(v,.74,1.450));if(o>0&&o<1){c.lineWidth=1.200;c.strokeStyle=blanc(.6*(1-o));c.beginPath();c.arc(0,0,mix(78,150,o),0,TAU);c.stroke()}}},
+ eclipse(c,t){const v=t%2.700,k=doux(p(v,0,.7)),f=doux(p(v,.82,1.200)),x=mix(-46,0,k),y=mix(34,0,k);halo(c,x,y,170,.75*k*mix(1,.35,f));halo(c,x,y,100,.8*k*(1-f));
+  c.save();c.globalCompositeOperation='source-over';c.fillStyle='#050505';c.fill(cadre());c.globalCompositeOperation='lighter';
+  const w=mix(-200,-90,k)*D,X=Math.cos(w)*M*1.300,Y=Math.sin(w)*M*1.300,g=c.createLinearGradient(X,Y,-X,-Y);g.addColorStop(0,blanc(k));g.addColorStop(mix(.35,.95,k),blanc(.12*k));g.addColorStop(1,blanc(.1*k));c.lineWidth=2;c.strokeStyle=g;c.stroke(cadre());c.restore();logo(c,C,f,1)},
+ rassemblement(c,t){const v=t%2.600,n=12,K=C*15/64,L=4*(C-2*K)+TAU*K,s=L/n,d=doux(p(v,.62,.95)),f=doux(p(v,.9,1.180));
+  if(d>0){c.save();c.lineCap='butt';c.lineWidth=2.500;c.strokeStyle='#fff';if(d<1){c.setLineDash([s*d,s*(1-d)+.001]);c.lineDashOffset=s*d/2}const q=new Path2D;q.moveTo(0,-M);q.arcTo(M,-M,M,M,K);q.arcTo(M,M,-M,M,K);q.arcTo(-M,M,-M,-M,K);q.arcTo(-M,-M,M,-M,K);q.closePath();c.stroke(q);c.restore()}
+  for(let i=0;i<n;i++){const a=p(v,i*.018,i*.018+.18),m=doux(p(v,.16+i*.008,.66+i*.008)),h=-Math.PI/2+TAU*i/n-(1-m)*.9,b=bord(i/n),R=mix(150,Math.hypot(...b),m),g=m<1?h:0,x=m<1?mix(Math.cos(h)*R,b[0],m*m):b[0],y=m<1?mix(Math.sin(h)*R,b[1],m*m):b[1];if(a*(1-d))point(c,x,y,2.400,a*(1-d),.6)}
+  if(f){c.globalCompositeOperation='destination-over';halo(c,0,0,170,.3*f);c.globalCompositeOperation='lighter'}logo(c,C,f,1)},
+ tour(c,t,x,T,i){F[QUATRE[(i??0)%4]](c,t,x,T)},
+ epure(c,t){const v=t%2.200,k=sort(p(v,0,.28))*(1-doux(p(v,.32,.75))),la=1-doux(p(v,1.050,1.400));rayon(c,150*sort(p(v,0,.28)),2.200,k);halo(c,0,0,46,.7*k,1,.3);
+  const tr=doux(p(v,.38,.85));if(tr)losange(c,112+10*(1-la),1.100,.9*la,tr,tr<1);const lo=p(v,.14,.46);if(lo)logo(c,C*mix(.94,1,sort(lo)),doux(lo),doux(lo))},
+ constellation(c,t){const v=t%2.300,lo=sort(p(v,0,.4)),o=1-doux(p(v,1.150,1.500)),R=104,h=doux(p(v,.25,1));halo(c,0,0,120,.16*lo);logo(c,C*mix(.86,1,lo),lo,1);
+  if(h>0){c.lineWidth=.900;c.strokeStyle=blanc(.32*o);c.beginPath();c.arc(0,0,R,-Math.PI/2,-Math.PI/2+TAU*h);c.stroke()}
+  for(let i=0;i<8;i++){const a=p(h,i/8-.001,i/8+.05)*(h>0?1:0);if(!a)continue;const n=-Math.PI/2+TAU*i/8,d=1-p(h,i/8,i/8+.3);point(c,Math.cos(n)*R,Math.sin(n)*R,2.200,a*o,.35+.5*d)}},
+ metamorphose(c,t){const v=t%1.900,o=1-doux(p(v,1.600,1.900));contour(c,doux(p(v,0,.22)),doux(p(v,.1,.34)),doux(p(v,.3,.5)),o)},
+ metalente(c,t,x){x??=0;contour(c,p(x,0,.62),p(x,.45,.9),doux(p(x,.93,1)),1);if(x>0&&x<.62){const q=bord(x/.62);halo(c,q[0],q[1],22,.9)}},
+ encre(c,t,x){x??=0;c.save();c.strokeStyle=blanc(.45);c.lineWidth=1.500;c.stroke(cadre());c.globalAlpha=.45;c.stroke(signes());c.restore();
+  if(x<=0)return;const y=M-C*x,H=x<.99?2.600:0;c.save();c.beginPath();c.moveTo(-M-2,M+2);c.lineTo(-M-2,y);for(let i=0;i<=30;i++){const X=-M-2+(C+4)*i/30;c.lineTo(X,y+Math.sin(i/30*TAU*1.500+t*5)*H)}c.lineTo(M+2,M+2);c.closePath();c.clip();logo(c,C,1,1);c.restore()},
+ marquepage(c,t,x){x??=0;c.save();c.globalCompositeOperation='source-over';c.fillStyle='#fff';c.fill(cadre());c.fillStyle='#d4d4d4';c.fill(signes());const y=u(14)+(u(51)-u(14))*x;c.save();c.beginPath();c.rect(-M,-M,C,y+M);c.clip();c.fillStyle='#0a0a0b';c.fill(signes());c.restore();c.restore()},
+ points(c,t,x){x??=0;logo(c,C*.880,1,1);const R=92,n=12;for(let i=0;i<n;i++){const a=-Math.PI/2+TAU*i/n,k=p(x*n,i,i+.6),b=i===Math.floor(x*n)&&x<1?.5+.5*Math.sin(t*6):0;point(c,Math.cos(a)*R,Math.sin(a)*R,mix(1.500,3,k),Math.max(.22,k,b*.6),.55*k)}
+  const f=p(x,.97,1);if(f){c.lineWidth=1.200;c.strokeStyle=blanc(.7*f);c.beginPath();c.arc(0,0,R,0,TAU);c.stroke()}},
+ onde(c,t){const k=sort(p(t,.12,.5));for(let i=0;i<3;i++){const q=(t+i*.6)%1.800/1.800;if(t<i*.0||t<.05)continue;c.lineWidth=1.500;c.strokeStyle=blanc(.75*(1-q)*Math.min(1,q*6));c.beginPath();c.arc(0,0,mix(24,135,q),0,TAU);c.stroke()}
+  halo(c,0,0,26,.8*(1-k));if(k<1){c.fillStyle='#fff';c.beginPath();c.arc(0,0,6,0,TAU);c.fill()}if(k>0)logo(c,C*k*(1+.02*Math.sin(t*3.500)),1,1)},
+ scan(c,t){const v=t%2.600,x=v<.6?mix(-72,72,doux(v/.6)):v<1.500?999:mix(72,-72,doux(p(v,1.500,2.100)));const l=v<.6?x:v<1.500?72:v<2.100?x:-72;c.save();c.beginPath();c.rect(-90,-90,l+90,180);c.clip();logo(c,C,1,1);c.restore();if(x<900&&v<2.100){c.save();c.translate(x,0);halo(c,-12,0,60,.4,.6,1.300);rayon(c,110,3,1,true);c.restore()}},
+ cercle(c,t,x){const R=92;logo(c,C*.880*mix(.9,1,sort(p(t,0,.3))),p(t,0,.15),1);c.lineWidth=1.500;c.strokeStyle=blanc(.16);c.beginPath();c.arc(0,0,R,0,TAU);c.stroke();
+  if(x==null){const h=t*5.200-1.600;c.lineCap='butt';arc(c,R,h-2.200,h,2.600,1,.85);halo(c,Math.cos(h-.33)*R,Math.sin(h-.33)*R,18,.6)}else{const h=-Math.PI/2+TAU*x;c.lineWidth=3.200;c.strokeStyle='#fff';c.beginPath();c.arc(0,0,R,-Math.PI/2,h);c.stroke();halo(c,Math.cos(h)*R,Math.sin(h)*R,24,.8)}},
+ losange(c,t,x){const R=112,S=[[0,-R],[R,0],[0,R],[-R,0]],pt=q=>{q=((q%4)+4)%4;const i=q|0,f=q-i,a=S[i],b=S[(i+1)%4];return[mix(a[0],b[0],f),mix(a[1],b[1],f)]};logo(c,C*.880*mix(.9,1,sort(p(t,0,.3))),p(t,0,.15),1);losange(c,R,1.300,.17,1);
+  const seg=(d,f,al,w)=>{const n=Math.ceil((f-d)*24);for(let i=0;i<n;i++){const k=x==null?(i+1)/n:1;c.strokeStyle=blanc(al*k);c.lineWidth=w;c.beginPath();c.moveTo(...pt(d+(f-d)*i/n));c.lineTo(...pt(d+(f-d)*(i+1)/n));c.stroke()}};
+  if(x==null)for(let i=0;i<2;i++){const h=t*3+i*2;seg(h-.9,h,1,3);halo(c,...pt(h),22,.8)}else{if(x>0)seg(0,4*x,1,3);halo(c,...pt(Math.min(3.999,4*x)),24,.8)}},
+ barre(c,t,x){logo(c,C,1,1);if(x==null)barre(c,.4)}
+};
+const A=[['fusionlosange','Trait et losange','Le même, avec un losange fin autour du logo.'],['verre','Qui se remplit','L’ancien lancement : le logo tourne et se remplit.'],['ouverture','L’ouverture','Deux moitiés floues glissent l’une vers l’autre.'],['onde','L’onde','Un point grandit, avec des cercles qui s’éloignent.'],['scan','Le scan','Un rayon passe et révèle le logo.'],['fusionporte','Le trait ouvre l’app','Le logo s’allume, se referme en un trait de lumière, et l’app s’ouvre depuis ce trait.'],['fusionfin','Le trait à la fin','Le logo s’allume, puis le trait de lumière le traverse et une onde s’en va.'],['trait','Le trait','Un trait de lumière traverse le logo et l’allume derrière lui.'],['signet','Le signet','Seul le marque-page du logo descend.'],['aube','L’aube','Le logo sort du noir et sa lumière grandit.'],
+['fusion','Le trait au début','Un rayon s’allume, la lumière passe derrière le logo noir, le contour se trace, puis le logo s’ouvre et une onde s’en va.'],['fusionbarre','La fusion, avec la barre','La même, avec la barre de ton GIF en dessous.'],['fusionmaj','La fusion','Le contour se trace, l’encre monte, puis les deux signes descendent. Autour, douze points montrent l’avancement.'],
+['eveil','L’éveil','Une lumière trace le logo, il se remplit, puis une seule onde s’en va.'],['eclipse','L’éclipse','Le logo est noir, la lumière passe derrière lui, puis il s’allume.'],['rassemblement','Le rassemblement','Douze points se rejoignent, forment le contour, puis le logo se remplit.'],['tour','Les quatre, à tour de rôle','L’encre, la métamorphose lente, les points, le marque-page : une différente à chaque mise à jour.'],
+['epure','Lumineux épuré','Un rayon, le logo, un losange fin qui s’efface. Ni arcs ni points.'],['constellation','Constellation','Le logo s’allume, puis un cercle fin pose huit points. Ni rayons ni losange.'],['lumineux','Logo lumineux','L’originale, avec tout : rayons, losange, arcs et points.'],
+['metamorphose','La métamorphose','Le contour se dessine, puis le logo se remplit.'],['tracage','Le traçage','Un trait de lumière s’ouvre comme une page et devient le logo.'],
+['metalente','Métamorphose lente','La même que pour les pages, au rythme de la mise à jour. Le logo se remplit quand c’est fini.'],['encre','L’encre','Le logo se remplit de bas en haut, comme un verre.'],['marquepage','Le marque-page','Les deux signes du logo se colorent en descendant.'],['points','Les points','Douze points s’allument un par un, puis le cercle se ferme.'],['cercle','Le cercle','Un trait de lumière tourne autour du logo.'],['losange','Le losange','Un trait fait le tour, en plus anguleux.']];
+const E={demarrage:{nom:'Démarrage',avis:'fusionporte',mot:'au départ',liste:['fusionporte','fusionlosange','fusionfin','fusion','eveil','eclipse','verre'],durees:[['Normal',1.500]],dit:{}},
+ pages:{nom:'Pages',avis:'metamorphose',mot:'au départ',liste:['metamorphose','tracage','ouverture','onde','scan','cercle'],durees:[['Rapide, 0,5 s',.5],['Moyen, 1 s',1],['Lent, 4 s',4]],dit:{}},
+ maj:{nom:'Mises à jour',avis:'trait',mot:'au départ',liste:['trait','signet','aube','encre','metalente','points'],durees:[['Accéléré, 6 s',6]],dit:{}}};
+const temps={fusionporte:1.980,fusionlosange:1.980,verre:1.900,fusionfin:1.900,fusion:1.900,fusionbarre:1.900,eveil:1.500,eclipse:1.500,rassemblement:1.500,lumineux:2.150,epure:1.500,constellation:1.600};
+const $=i=>document.getElementById(i),nomDe=k=>A.find(a=>a[0]===k)[1];
+let choix={};try{choix=JSON.parse(localStorage.getItem('dokja-animations-5'))||{}}catch{}
+for(const k in E)if(!E[k].liste.includes(choix[k]))choix[k]=E[k].avis;
+let passe=-1,vu='',petits=[],ou='demarrage',long=1.500,debut=performance.now();
+const calme=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const teintes=['#7a2f3b,#d98a6a','#26406e,#8fb6d8','#3a3146,#b59ad0','#6b5a2b,#e3c878','#1f4d4a,#8fd0bd','#5a2a1c,#e0956b'];
+const accueil='<div class="accueil"><b>Dokja</b><div>'+teintes.map(x=>`<i style="background:linear-gradient(200deg,${x})"></i>`).join('')+'</div></div>';
+const rejouer=()=>{$('voile').style.maskImage=$('voile').style.webkitMaskImage='';passe++;debut=performance.now();$('voile').className='';$('mot').textContent=''};
+function poser(){
+ const e=E[ou],k=choix[ou];
+ $('onglets').innerHTML=Object.entries(E).map(([i,x])=>`<button role="tab" id="o-${i}" aria-selected="${i===ou}">${x.nom}</button>`).join('');
+ $('nom').textContent=nomDe(k)+(k===e.avis?', '+e.mot:'');$('dit').textContent=A.find(a=>a[0]===k)[2]+' '+(e.dit[k]||'');
+ $('duree').innerHTML=(e.durees.length>1?'<span>Durée du chargement</span>'+e.durees.map(([n,s])=>`<button class="t" data-s="${s}" aria-pressed="${s===long}">${n}</button>`).join(''):'')+'<button id="rejoue">Revoir</button>';
+ $('fond').innerHTML=ou==='pages'?'<div class="planche"><i></i><i></i><i></i><i></i></div>':accueil;$('fond').firstChild.style.cssText='position:absolute;inset:0';
+ if(vu!==ou){vu=ou;$('tuiles').className=ou;$('tuiles').innerHTML=e.liste.map(i=>`<button data-k="${i}"><canvas></canvas>${nomDe(i)}<small>${i===e.avis?e.mot[0].toUpperCase()+e.mot.slice(1):''}</small></button>`).join('');petits=[...$('tuiles').children].map(b=>[b.dataset.k,b.firstChild,b.firstChild.getContext('2d')])}
+ for(const b of $('tuiles').children)b.setAttribute('aria-pressed',b.dataset.k===k);if(ou==='demarrage')long=temps[k];
+ $('choix').innerHTML=Object.entries(E).map(([i,x])=>`<p>${x.nom}<b>${nomDe(choix[i])}</b></p>`).join('')+'<div class="actions"><button id="copie">Copier mes choix</button></div>';
+ rejouer();
+}
+document.addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;
+ if(b.dataset.k){choix[ou]=b.dataset.k;try{localStorage.setItem('dokja-animations-5',JSON.stringify(choix))}catch{}poser()}
+ else if(b.id.startsWith('o-')){ou=b.id.slice(2);long=E[ou].durees[0][1];poser();$('o-'+ou).focus()}
+ else if(b.dataset.s){long=+b.dataset.s;poser()}
+ else if(b.id==='rejoue')rejouer();
+ else if(b.id==='copie'){const m=Object.entries(E).map(([i,x])=>`${x.nom} : ${nomDe(choix[i])}`).join('\n');navigator.clipboard.writeText(m).then(()=>{b.textContent='Copié'},()=>{b.textContent='Écris-les dans le chat'})}});
+const taille=(e,q)=>{const w=Math.round(e.clientWidth*q),h=Math.round(e.clientHeight*q);if(w&&(e.width!==w||e.height!==h)){e.width=w;e.height=h}return w};
+const g=$('grand'),gc=g.getContext('2d');
+const q=Math.min(2,devicePixelRatio||1);let n=0;
+const dessinerTout=now=>{
+ const t=(now-debut)/1000,w=taille(g,q),k=choix[ou];
+ if(t>long+(ou==='pages'?1.600:2.200)&&!calme)rejouer();
+ if(w&&t<long+.4){const x=ou==='maj'?Math.min(1,Math.floor(p(t,.2,long-.5)*24)/24*.4+p(t,.2,long-.5)*.6):null;prep(gc,w,1);F[k](gc,Math.max(0,t),x,w,passe);}
+ if(k.startsWith('fusion')&&(k==='fusionporte'||k==='fusionlosange')&&t>1.500&&t<long+.3){const z=50*doux(p(t,1.500,1.950)),m=`linear-gradient(90deg,#000 ${50-z}%,transparent ${50-z}%,transparent ${50+z}%,#000 ${50+z}%)`;$('voile').style.maskImage=$('voile').style.webkitMaskImage=m}
+ if(t>=long&&!$('voile').className){$('voile').className='part';if(ou==='maj')$('mot').innerHTML='<span>Dokja est à jour.</span>'}
+ n++;const r=now/1000;for(const [i,e,c] of petits){if(!e.clientWidth)continue;taille(e,q);const T=e.height;if(i==='lumineux'){const s=r%2.800;const o=e._o||(e._o=document.createElement('canvas'));o.width=o.height=T;dessiner(o.getContext('2d'),T,calme?1.500:Math.min(s,2.399),false);c.clearRect(0,0,e.width,T);c.drawImage(o,(e.width-T)/2,0)}else{prep(c,T,ou==='demarrage'?1.550:1.750);F[i](c,calme?.9:r%79.800,ou==='maj'?(calme?.6:Math.min(1,(r%5)/4.200)):null,T,Math.floor(r%80/5))}}
+ requestAnimationFrame(dessinerTout)};
+poser();requestAnimationFrame(dessinerTout);
+}
+</script></body></html>
